@@ -31,8 +31,8 @@ MAX_RETRIES = 5
 
 # These errors come from the key or the request, which every recording shares, so
 # every other recording would fail the same way.
-_BATCH_STOPPING_STATUSES = frozenset({401, 402, 403})
-_BATCH_STOPPING_CODES = frozenset({"message_invalid", "question_invalid"})
+_EVALUATION_STOPPING_STATUSES = frozenset({401, 402, 403})
+_EVALUATION_STOPPING_CODES = frozenset({"message_invalid", "question_invalid"})
 # These errors come from the file itself, so sending it again unchanged would fail
 # the same way.
 _FILE_ERROR_STATUSES = frozenset({413, 415})
@@ -91,12 +91,12 @@ class TooShort:
 
 
 @dataclass(frozen=True)
-class BatchStopped:
+class EvaluationStopped:
     error: ApiError | httpx.HTTPError
 
 
-Progress = Started | PartResult | Finished | Unreadable | BatchStopped
-EstimateProgress = Estimated | TooShort | Unreadable | BatchStopped
+Progress = Started | PartResult | Finished | Unreadable | EvaluationStopped
+EstimateProgress = Estimated | TooShort | Unreadable | EvaluationStopped
 
 
 def make_client(
@@ -143,7 +143,7 @@ async def check_with_api(
         )
     except ApiError as error:
         body = error.body
-        if isinstance(body, Error) and body.code in _BATCH_STOPPING_CODES:
+        if isinstance(body, Error) and body.code in _EVALUATION_STOPPING_CODES:
             raise ValueError(_describe_request_error(body)) from error
     # Any other error comes from the key, the account or the connection, which Run
     # and Estimate report on their own.
@@ -243,9 +243,11 @@ async def _send_stretch(
             async for part in parts:
                 report(PartResult(stretch, part))
                 if _is_api_error(
-                    part.error, _BATCH_STOPPING_STATUSES, _BATCH_STOPPING_CODES
+                    part.error,
+                    _EVALUATION_STOPPING_STATUSES,
+                    _EVALUATION_STOPPING_CODES,
                 ):
-                    report(BatchStopped(part.error))
+                    report(EvaluationStopped(part.error))
                     raise _HaltError
         # The SDK raises ValueError only before it sends anything, when it can't
         # split the file.
@@ -283,7 +285,7 @@ async def _estimate_stretch(
         # The SDK has already retried what can pass, and a total that leaves out
         # parts would understate the run, so any error stops the estimate.
         except (ApiError, httpx.HTTPError) as error:
-            report(BatchStopped(error))
+            report(EvaluationStopped(error))
             raise _HaltError from error
         report(Estimated(stretch, duration_ms, response.estimated_input_tokens))
 

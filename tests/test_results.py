@@ -17,8 +17,8 @@ from hume_audio_decisions import (
 from hume_audio_decisions.audio_helpers import ChunkResult
 
 from evaluation import (
-    BatchStopped,
     Estimated,
+    EvaluationStopped,
     Finished,
     PartResult,
     Started,
@@ -295,12 +295,12 @@ def test_there_are_results_to_clear_from_the_start_of_a_run() -> None:
     assert not results.can_clear()
 
 
-def test_the_status_line_says_why_the_batch_stopped() -> None:
+def test_the_status_line_says_why_the_evaluation_stopped() -> None:
     results = started(CALL)
     error = unauthorized()
 
     send(results, CALL, failed(0, 0, 60_000, error), finish=False)
-    results.record(BatchStopped(error))
+    results.record(EvaluationStopped(error))
     results.end_run()
 
     assert results.status() == (
@@ -666,7 +666,7 @@ def test_an_error_ends_the_estimate_with_its_reason() -> None:
     results.start_estimate(REQUEST)
     results.record_estimate(Estimated(Stretch(CALL), 60_000, 1_000))
 
-    results.record_estimate(BatchStopped(httpx.ReadTimeout("timed out")))
+    results.record_estimate(EvaluationStopped(httpx.ReadTimeout("timed out")))
     results.record_estimate(Estimated(Stretch(LONG_CALL), 60_000, 1_000))
     results.end_estimate(stopped=False)
 
