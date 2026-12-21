@@ -36,7 +36,7 @@ fsspec==2026.9.0
     # via
     #   gradio-client
     #   huggingface-hub
-gradio==6.31.0
+gradio==6.32.0
     # via hume-audio-decisions-gradio-uploader-example
 gradio-client==2.7.2
     # via
