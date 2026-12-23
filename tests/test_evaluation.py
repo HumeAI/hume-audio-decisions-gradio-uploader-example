@@ -15,9 +15,9 @@ from hume_audio_decisions.core import ApiError
 from evaluation import (
     CONCURRENT_RECORDINGS,
     MAX_RETRIES,
-    BatchStopped,
     Estimated,
     EstimateProgress,
+    EvaluationStopped,
     Finished,
     PartResult,
     Progress,
@@ -233,7 +233,7 @@ async def test_sends_only_the_stretch_it_is_given(tmp_path: Path) -> None:
         pytest.param(failed(400, "question_invalid"), id="question_invalid"),
     ],
 )
-async def test_an_error_every_recording_would_hit_stops_the_batch(
+async def test_an_error_every_recording_would_hit_stops_the_evaluation(
     tmp_path: Path, response: httpx.Response
 ) -> None:
     stretches = [
@@ -249,7 +249,7 @@ async def test_an_error_every_recording_would_hit_stops_the_batch(
     assert len(requests) == 1
     (result,) = [update for update in progress if isinstance(update, PartResult)]
     assert api_error(result).status_code == response.status_code
-    assert progress[-1] == BatchStopped(api_error(result))
+    assert progress[-1] == EvaluationStopped(api_error(result))
 
 
 async def test_an_error_about_one_file_fails_only_its_recording(
@@ -269,7 +269,7 @@ async def test_an_error_about_one_file_fails_only_its_recording(
     assert [p.part.status for p in parts(progress, good)] == ["succeeded"]
     assert Finished(bad) in progress
     assert Finished(good) in progress
-    assert not any(isinstance(update, BatchStopped) for update in progress)
+    assert not any(isinstance(update, EvaluationStopped) for update in progress)
 
 
 async def test_a_file_the_sdk_cannot_split_fails_without_a_request(
@@ -422,7 +422,7 @@ async def test_a_rejected_key_stops_the_estimate(tmp_path: Path) -> None:
     (stopped,) = await collect_estimates(handle, stretches, requests_per_minute=PACED)
 
     assert len(requests) == 1
-    assert isinstance(stopped, BatchStopped)
+    assert isinstance(stopped, EvaluationStopped)
     assert isinstance(stopped.error, ApiError)
     assert stopped.error.status_code == httpx.codes.UNAUTHORIZED
 
@@ -435,7 +435,7 @@ async def test_a_timeout_stops_the_estimate(tmp_path: Path) -> None:
 
     (stopped,) = await collect_estimates(handle, stretches, requests_per_minute=PACED)
 
-    assert isinstance(stopped, BatchStopped)
+    assert isinstance(stopped, EvaluationStopped)
     assert isinstance(stopped.error, httpx.ReadTimeout)
 
 

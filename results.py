@@ -21,9 +21,9 @@ from hume_audio_decisions.core import ApiError
 from pydantic import BaseModel
 
 from evaluation import (
-    BatchStopped,
     Estimated,
     EstimateProgress,
+    EvaluationStopped,
     Finished,
     PartResult,
     Progress,
@@ -137,7 +137,7 @@ class Results:
                 recording = self._recordings[stretch.path]
                 recording.unreadable = error
                 recording.sending_from = None
-            case BatchStopped(error):
+            case EvaluationStopped(error):
                 self._stopped_by = error
             case _:
                 assert_never(progress)
@@ -170,7 +170,7 @@ class Results:
                 estimate.too_short += 1
             case Unreadable():
                 estimate.unreadable += 1
-            case BatchStopped(error):
+            case EvaluationStopped(error):
                 estimate.error = error
             case _:
                 assert_never(progress)
